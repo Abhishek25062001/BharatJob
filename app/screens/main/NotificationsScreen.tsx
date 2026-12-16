@@ -1,233 +1,267 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  SafeAreaView,
+  Alert,
   ScrollView,
+  SectionList,
+  StyleSheet,
+  Text,
   TouchableOpacity,
-  Image,
+  View,
 } from 'react-native';
-import { colors } from '../../theme/colors';
-import { Button } from '../../components/Button';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-interface Notification {
-  id: string;
-  type: 'interview' | 'message' | 'job' | 'application' | 'profile';
-  title: string;
-  subtitle?: string;
-  time: string;
-  icon: string;
-  read: boolean;
-  action?: string;
-}
+import { Header } from '../../components/Header';
+import { Icon } from '../../components/Icon';
+import { EmptyState } from '../../components/EmptyState';
+import { colors, radius, shadow } from '../../theme/colors';
+import { RootScreenProps } from '../../navigation/types';
+import { AppNotification, NotificationType } from '../../types';
+import { useNotificationsStore } from '../../store/notificationsStore';
+import { useInboxStore } from '../../store/inboxStore';
+import { useJobsStore } from '../../store/jobsStore';
+import { getJob } from '../../data/jobs';
+import { timeAgo } from '../../utils/format';
 
-const NotificationsScreen = ({ navigation }: any) => {
-  const [selectedTab, setSelectedTab] = useState<
-    'All' | 'Jobs' | 'Messages' | 'Interviews'
-  >('All');
-  const [notifications, setNotifications] = useState<Notification[]>([
-    {
-      id: '1',
-      type: 'interview',
-      title: 'Interview Scheduled',
-      subtitle: 'Tech Mahindra has scheduled your Technical Interview for Senior Frontend',
-      time: '2 mins ago',
-      icon: '👤',
-      read: false,
-      action: 'Prepare Now',
-    },
-    {
-      id: '2',
-      type: 'message',
-      title: 'New Message from Recruiter',
-      subtitle: 'Priya Sharma: "Hello Rahul, we reviewed your profile and would like to discuss the"',
-      time: '45 mins ago',
-      icon: '💬',
-      read: false,
-      action: 'Reply',
-    },
-    {
-      id: '3',
-      type: 'job',
-      title: 'New Job for You',
-      subtitle: 'Based on your skills in React & Tailwind, 5 new high-paying jobs were posted in',
-      time: '2 hours ago',
-      icon: '⭐',
-      read: false,
-      action: 'View Jobs',
-    },
-    {
-      id: '4',
-      type: 'application',
-      title: 'Application Shortlisted!',
-      subtitle: 'Congratulations! Your application for "Product Designer" at Zomato has been',
-      time: 'Yesterday',
-      icon: '👍',
-      read: true,
-      action: 'Check Status',
-    },
-    {
-      id: '5',
-      type: 'profile',
-      title: 'Profile Viewed',
-      subtitle: 'Reliance Industries and 3 other recruiters viewed your profile in the last 24 hours.',
-      time: 'Yesterday',
-      icon: '👁️',
-      read: true,
-    },
-    {
-      id: '6',
-      type: 'job',
-      title: 'Monthly Hiring Report',
-      subtitle: 'See how your profile performed in April. 45 recruiters found you via search.',
-      time: '2 days ago',
-      icon: '📊',
-      read: true,
-    },
-  ]);
+/** Icon, colour and label per notification type (shared with NotificationDetail). */
+export const NOTIFICATION_META: Record<
+  NotificationType,
+  { icon: string; color: string; label: string }
+> = {
+  interview: { icon: 'calendar', color: colors.success, label: 'Interview' },
+  message: { icon: 'chatbubble-ellipses', color: colors.primary, label: 'Message' },
+  job: { icon: 'briefcase', color: colors.accent, label: 'Job alert' },
+  application: { icon: 'document-text', color: '#7C3AED', label: 'Application' },
+  profile: { icon: 'person', color: '#0891B2', label: 'Profile' },
+};
 
-  const tabs = ['All', 'Jobs', 'Messages', 'Interviews'] as const;
+type FilterKey = 'all' | 'jobs' | 'applications' | 'messages' | 'interviews';
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
+const FILTERS: { key: FilterKey; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'jobs', label: 'Jobs' },
+  { key: 'applications', label: 'Applications' },
+  { key: 'messages', label: 'Messages' },
+  { key: 'interviews', label: 'Interviews' },
+];
+
+const TYPE_FILTER: Record<NotificationType, FilterKey> = {
+  job: 'jobs',
+  application: 'applications',
+  profile: 'applications',
+  message: 'messages',
+  interview: 'interviews',
+};
+
+const inFilter = (n: AppNotification, f: FilterKey) => f === 'all' || TYPE_FILTER[n.type] === f;
+
+const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
+
+const NotificationRow = ({
+  item,
+  onPress,
+  onLongPress,
+}: {
+  item: AppNotification;
+  onPress: () => void;
+  onLongPress: () => void;
+}) => {
+  const meta = NOTIFICATION_META[item.type];
+  const job = item.jobId ? getJob(item.jobId) : undefined;
+  return (
+    <TouchableOpacity
+      style={[styles.row, !item.read && styles.rowUnread]}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={350}
+      activeOpacity={0.8}
+    >
+      <View style={[styles.rowIcon, { backgroundColor: meta.color + '1A' }]}>
+        <Icon name={meta.icon} size={20} color={meta.color} />
+      </View>
+      <View style={styles.rowBody}>
+        <View style={styles.rowTitleLine}>
+          <Text style={[styles.rowTitle, !item.read && styles.rowTitleUnread]} numberOfLines={1}>
+            {item.title}
+          </Text>
+          {!item.read && <View style={styles.unreadDot} />}
+        </View>
+        <Text style={styles.rowText} numberOfLines={2}>
+          {item.body}
+        </Text>
+        <View style={styles.rowMeta}>
+          <Text style={[styles.rowType, { color: meta.color }]}>{meta.label}</Text>
+          <Text style={styles.rowDot}>·</Text>
+          <Text style={styles.rowTime}>{timeAgo(item.createdAt)}</Text>
+          {job ? (
+            <>
+              <Text style={styles.rowDot}>·</Text>
+              <Text style={styles.rowTime} numberOfLines={1}>
+                {job.company}
+              </Text>
+            </>
+          ) : null}
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+};
+
+const NotificationsScreen = ({ navigation }: RootScreenProps<'Notifications'>) => {
+  const notifications = useNotificationsStore((s) => s.notifications);
+  const markRead = useNotificationsStore((s) => s.markRead);
+  const markAllRead = useNotificationsStore((s) => s.markAllRead);
+  const remove = useNotificationsStore((s) => s.remove);
+  const [filter, setFilter] = useState<FilterKey>('all');
+
+  const sorted = useMemo(
+    () => [...notifications].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [notifications],
+  );
+
+  const unreadByFilter = useMemo(() => {
+    const counts = { all: 0, jobs: 0, applications: 0, messages: 0, interviews: 0 } as Record<
+      FilterKey,
+      number
+    >;
+    sorted.forEach((n) => {
+      if (n.read) return;
+      counts.all += 1;
+      counts[TYPE_FILTER[n.type]] += 1;
+    });
+    return counts;
+  }, [sorted]);
+
+  const sections = useMemo(() => {
+    const visible = sorted.filter((n) => inFilter(n, filter));
+    return [
+      { title: 'Today', data: visible.filter((n) => isToday(n.createdAt)) },
+      { title: 'Earlier', data: visible.filter((n) => !isToday(n.createdAt)) },
+    ].filter((s) => s.data.length > 0);
+  }, [sorted, filter]);
+
+  const open = (n: AppNotification) => {
+    if (!n.read) markRead(n.id);
+    const { conversations } = useInboxStore.getState();
+    const { interviews, applications } = useJobsStore.getState();
+
+    if (n.conversationId && conversations.some((c) => c.id === n.conversationId)) {
+      navigation.navigate('ChatDetail', { conversationId: n.conversationId });
+    } else if (n.interviewId && interviews.some((i) => i.id === n.interviewId)) {
+      navigation.navigate('InterviewSchedule', { interviewId: n.interviewId });
+    } else if (n.applicationId && applications.some((a) => a.id === n.applicationId)) {
+      navigation.navigate('AppliedJobDetail', { applicationId: n.applicationId });
+    } else if (n.jobId && getJob(n.jobId)) {
+      navigation.navigate('JobDetails', { jobId: n.jobId });
+    } else {
+      navigation.navigate('NotificationDetail', { notificationId: n.id });
+    }
+  };
+
+  const confirmDelete = (n: AppNotification) =>
+    Alert.alert('Delete notification?', `“${n.title}” will be removed from your list.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => remove(n.id) },
+    ]);
+
+  const onMarkAll = () => {
+    if (unreadByFilter.all === 0) {
+      Alert.alert('All caught up', 'You have no unread notifications.');
+      return;
+    }
+    markAllRead();
+  };
+
+  const activeLabel = FILTERS.find((f) => f.key === filter)?.label.toLowerCase();
 
   return (
-    <SafeAreaView style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Notifications</Text>
-        <TouchableOpacity hitSlop={{ top: 10, bottom: 10 }}>
-          <Text style={styles.readAllLink}>Read All</Text>
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <Header
+        title="Notifications"
+        subtitle={unreadByFilter.all ? `${unreadByFilter.all} unread` : 'All caught up'}
+        showBackButton
+        onBackPress={() => navigation.goBack()}
+        rightActions={[
+          {
+            icon: 'checkmark-done-outline',
+            onPress: onMarkAll,
+            color: unreadByFilter.all ? colors.primary : colors.grayMedium,
+          },
+        ]}
+        borderless
+      />
 
-      {/* Alert Banner */}
-      <View style={styles.alertBanner}>
-        <Text style={styles.alertIcon}>🔔</Text>
-        <Text style={styles.alertText}>STAY ALERT!</Text>
-        <Text style={styles.alertArrow}>→</Text>
-      </View>
-
-      {/* Tabs */}
-      <View style={styles.tabsContainer}>
-        {tabs.map((tab) => (
-          <TouchableOpacity
-            key={tab}
-            style={[
-              styles.tab,
-              selectedTab === tab && styles.activeTab,
-            ]}
-            onPress={() => setSelectedTab(tab)}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                selectedTab === tab && styles.activeTabText,
-              ]}
-            >
-              {tab}
-            </Text>
-            {tab === 'All' && unreadCount > 0 && (
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>{unreadCount}</Text>
-              </View>
-            )}
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      {/* Notifications List */}
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={styles.content}>
-          <View style={styles.todaySection}>
-            <Text style={styles.sectionLabel}>TODAY</Text>
-            <Text style={styles.unreadCount}>3 NEW</Text>
-          </View>
-
-          {notifications.slice(0, 3).map((notification) => (
-            <TouchableOpacity
-              key={notification.id}
-              style={[
-                styles.notificationCard,
-                !notification.read && styles.unreadCard,
-              ]}
-              onPress={() => navigation.navigate('NotificationDetail', { notification })}
-            >
-              <View style={styles.notificationContent}>
-                <View style={styles.iconContainer}>
-                  <Text style={styles.notifIcon}>{notification.icon}</Text>
-                </View>
-                <View style={styles.textContent}>
-                  <Text style={styles.notifTitle}>{notification.title}</Text>
-                  {notification.subtitle && (
-                    <Text
-                      style={styles.notifSubtitle}
-                      numberOfLines={2}
-                    >
-                      {notification.subtitle}
+      <View style={styles.filterBar}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filters}
+        >
+          {FILTERS.map((f) => {
+            const active = filter === f.key;
+            const count = unreadByFilter[f.key];
+            return (
+              <TouchableOpacity
+                key={f.key}
+                style={[styles.chip, active && styles.chipActive]}
+                onPress={() => setFilter(f.key)}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{f.label}</Text>
+                {count > 0 ? (
+                  <View style={[styles.chipBadge, active && styles.chipBadgeActive]}>
+                    <Text style={[styles.chipBadgeText, active && styles.chipBadgeTextActive]}>
+                      {count}
                     </Text>
-                  )}
-                  <Text style={styles.notifTime}>{notification.time}</Text>
-                </View>
-              </View>
-              {notification.action && (
-                <TouchableOpacity style={styles.actionButton}>
-                  <Text style={styles.actionText}>{notification.action}</Text>
-                  <Text style={styles.actionArrow}>→</Text>
-                </TouchableOpacity>
-              )}
-            </TouchableOpacity>
-          ))}
+                  </View>
+                ) : null}
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
 
-          <View style={styles.earlierSection}>
-            <Text style={styles.sectionLabel}>EARLIER</Text>
-          </View>
-
-          {notifications.slice(3).map((notification) => (
-            <TouchableOpacity
-              key={notification.id}
-              style={styles.notificationCard}
-            >
-              <View style={styles.notificationContent}>
-                <View style={styles.iconContainer}>
-                  <Text style={styles.notifIcon}>{notification.icon}</Text>
-                </View>
-                <View style={styles.textContent}>
-                  <Text style={styles.notifTitle}>{notification.title}</Text>
-                  {notification.subtitle && (
-                    <Text
-                      style={styles.notifSubtitle}
-                      numberOfLines={2}
-                    >
-                      {notification.subtitle}
-                    </Text>
-                  )}
-                  <Text style={styles.notifTime}>{notification.time}</Text>
-                </View>
-              </View>
-              {notification.action && (
-                <TouchableOpacity style={styles.actionButton}>
-                  <Text style={styles.actionText}>{notification.action}</Text>
-                  <Text style={styles.actionArrow}>→</Text>
-                </TouchableOpacity>
-              )}
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Boost Visibility Card */}
-        <View style={styles.boostCard}>
-          <Text style={styles.boostIcon}>⭐</Text>
-          <Text style={styles.boostTitle}>Boost Your Visibility</Text>
-          <Text style={styles.boostText}>
-            Candidates with 100% complete profiles receive 4x more interview
-            invites.
-          </Text>
-          <TouchableOpacity style={styles.boostButton}>
-            <Text style={styles.boostButtonText}>Update Profile →</Text>
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
+      <SectionList
+        sections={sections}
+        keyExtractor={(n) => n.id}
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={styles.list}
+        showsVerticalScrollIndicator={false}
+        renderSectionHeader={({ section }) => (
+          <Text style={styles.sectionHeader}>{section.title}</Text>
+        )}
+        renderItem={({ item }) => (
+          <NotificationRow
+            item={item}
+            onPress={() => open(item)}
+            onLongPress={() => confirmDelete(item)}
+          />
+        )}
+        ListEmptyComponent={
+          <EmptyState
+            icon="notifications-outline"
+            title="You're all caught up"
+            message={
+              filter === 'all'
+                ? 'Job alerts, recruiter messages and interview updates will show up here.'
+                : `No ${activeLabel} notifications right now.`
+            }
+            actionLabel={filter === 'all' ? 'Browse jobs' : 'Show all'}
+            onAction={() =>
+              filter === 'all'
+                ? navigation.navigate('Main', { screen: 'Search' })
+                : setFilter('all')
+            }
+          />
+        }
+        ListFooterComponent={
+          sections.length > 0 ? (
+            <View style={styles.hint}>
+              <Icon name="information-circle-outline" size={14} color={colors.grayMedium} />
+              <Text style={styles.hintText}>Press and hold a notification to delete it</Text>
+            </View>
+          ) : null
+        }
+      />
     </SafeAreaView>
   );
 };
@@ -235,216 +269,155 @@ const NotificationsScreen = ({ navigation }: any) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: colors.backgroundSecondary,
+  },
+  filterBar: {
     backgroundColor: colors.white,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.dark,
-  },
-  readAllLink: {
-    fontSize: 12,
-    color: colors.primary,
-    fontWeight: '600',
-  },
-  alertBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: 16,
-    marginVertical: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    backgroundColor: colors.primaryLight,
-    borderRadius: 8,
-  },
-  alertIcon: {
-    fontSize: 16,
-    marginRight: 8,
-  },
-  alertText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.primary,
-    flex: 1,
-  },
-  alertArrow: {
-    color: colors.primary,
-  },
-  tabsContainer: {
-    flexDirection: 'row',
+  filters: {
+    gap: 8,
     paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    paddingTop: 4,
+    paddingBottom: 12,
   },
-  tab: {
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    marginRight: 12,
-    borderBottomWidth: 3,
-    borderBottomColor: 'transparent',
+  chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    backgroundColor: colors.grayLight,
   },
-  activeTab: {
-    borderBottomColor: colors.primary,
+  chipActive: {
+    backgroundColor: colors.primary,
   },
-  tabText: {
+  chipText: {
     fontSize: 13,
     fontWeight: '600',
-    color: colors.gray,
+    color: colors.darkSecondary,
   },
-  activeTabText: {
-    color: colors.primary,
-  },
-  badge: {
-    backgroundColor: colors.primary,
-    borderRadius: 10,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  badgeText: {
+  chipTextActive: {
     color: colors.white,
-    fontSize: 10,
-    fontWeight: '700',
   },
-  content: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  todaySection: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  chipBadge: {
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 5,
+    marginLeft: 6,
+    backgroundColor: colors.error,
     alignItems: 'center',
-    marginBottom: 12,
+    justifyContent: 'center',
   },
-  sectionLabel: {
+  chipBadgeActive: {
+    backgroundColor: colors.white,
+  },
+  chipBadgeText: {
     fontSize: 11,
+    fontWeight: '700',
+    color: colors.white,
+  },
+  chipBadgeTextActive: {
+    color: colors.primary,
+  },
+  list: {
+    paddingHorizontal: 16,
+    paddingBottom: 24,
+    flexGrow: 1,
+  },
+  sectionHeader: {
+    fontSize: 13,
     fontWeight: '700',
     color: colors.gray,
+    textTransform: 'uppercase',
     letterSpacing: 0.5,
+    marginTop: 18,
+    marginBottom: 10,
   },
-  unreadCount: {
-    fontSize: 11,
-    color: colors.primary,
-    fontWeight: '600',
-  },
-  notificationCard: {
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    marginBottom: 12,
-    backgroundColor: colors.backgroundSecondary,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  unreadCard: {
-    backgroundColor: colors.primaryLight,
-    borderColor: colors.primary,
-  },
-  notificationContent: {
+  row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-  },
-  iconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 8,
     backgroundColor: colors.white,
-    justifyContent: 'center',
+    borderRadius: radius.lg,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...shadow.card,
+  },
+  rowUnread: {
+    backgroundColor: '#F5F9FF',
+    borderColor: colors.primary + '40',
+  },
+  rowIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
-    marginRight: 12,
+    justifyContent: 'center',
   },
-  notifIcon: {
-    fontSize: 20,
-  },
-  textContent: {
+  rowBody: {
     flex: 1,
+    marginLeft: 12,
   },
-  notifTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.dark,
-    marginBottom: 3,
-  },
-  notifSubtitle: {
-    fontSize: 12,
-    color: colors.gray,
-    marginBottom: 4,
-    lineHeight: 16,
-  },
-  notifTime: {
-    fontSize: 11,
-    color: colors.gray,
-  },
-  actionButton: {
+  rowTitleLine: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    backgroundColor: colors.primary,
-    borderRadius: 4,
-    marginTop: 8,
-    alignSelf: 'flex-start',
   },
-  actionText: {
-    fontSize: 11,
+  rowTitle: {
+    flex: 1,
+    fontSize: 15,
     fontWeight: '600',
-    color: colors.white,
-    marginRight: 4,
+    color: colors.darkSecondary,
   },
-  actionArrow: {
-    color: colors.white,
-    fontSize: 10,
-  },
-  earlierSection: {
-    marginVertical: 12,
-  },
-  boostCard: {
-    marginHorizontal: 16,
-    marginVertical: 20,
-    paddingVertical: 16,
-    paddingHorizontal: 16,
-    backgroundColor: colors.primaryLight,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  boostIcon: {
-    fontSize: 40,
-    marginBottom: 12,
-  },
-  boostTitle: {
-    fontSize: 16,
+  rowTitleUnread: {
     fontWeight: '700',
     color: colors.dark,
-    marginBottom: 6,
   },
-  boostText: {
-    fontSize: 12,
-    color: colors.dark,
-    textAlign: 'center',
-    marginBottom: 12,
-    lineHeight: 18,
-  },
-  boostButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 16,
+  unreadDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
     backgroundColor: colors.primary,
-    borderRadius: 6,
+    marginLeft: 8,
   },
-  boostButtonText: {
-    color: colors.white,
-    fontWeight: '600',
+  rowText: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.gray,
+    marginTop: 3,
+  },
+  rowMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 7,
+  },
+  rowType: {
     fontSize: 12,
+    fontWeight: '700',
+  },
+  rowDot: {
+    fontSize: 12,
+    color: colors.grayMedium,
+    marginHorizontal: 5,
+  },
+  rowTime: {
+    fontSize: 12,
+    color: colors.grayMedium,
+    flexShrink: 1,
+  },
+  hint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    marginTop: 8,
+  },
+  hintText: {
+    fontSize: 12,
+    color: colors.grayMedium,
   },
 });
 

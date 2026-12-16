@@ -1,72 +1,85 @@
-import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  SafeAreaView,
-  ScrollView,
-  TouchableOpacity,
-} from 'react-native';
-import { colors } from '../../theme/colors';
-import { Header } from '../../components/Header';
-import { JobCard } from '../../components/JobCard';
-import { mockJobs } from '../../mockData';
+import React, { useMemo } from 'react';
+import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-const SavedJobsScreen = ({ navigation }: any) => {
-  const [savedJobs] = useState(mockJobs.slice(0, 3));
-  const [sortBy, setSortBy] = useState<'Latest First' | 'Relevance'>(
-    'Latest First'
+import { Header } from '../../components/Header';
+import { Icon } from '../../components/Icon';
+import { JobCard } from '../../components/JobCard';
+import { EmptyState } from '../../components/EmptyState';
+import { colors, radius } from '../../theme/colors';
+import { useAuthStore } from '../../store/authStore';
+import { findApplicationForJob, useJobsStore } from '../../store/jobsStore';
+import { matchScore } from '../../utils/jobSearch';
+import { RootScreenProps } from '../../navigation/types';
+import { Job } from '../../types';
+
+const SavedJobsScreen = ({ navigation }: RootScreenProps<'SavedJobs'>) => {
+  const user = useAuthStore((s) => s.user);
+  const jobs = useJobsStore((s) => s.jobs);
+  const savedJobIds = useJobsStore((s) => s.savedJobIds);
+  const applications = useJobsStore((s) => s.applications);
+  const toggleSave = useJobsStore((s) => s.toggleSave);
+
+  // Keep the order the jobs were saved in (most recent first)
+  const saved = useMemo(
+    () =>
+      savedJobIds
+        .map((id) => jobs.find((j) => j.id === id))
+        .filter((j): j is Job => !!j),
+    [savedJobIds, jobs],
   );
+  const notApplied = saved.filter((j) => !findApplicationForJob(applications, j.id)).length;
+
+  const openJob = (job: Job) => navigation.navigate('JobDetails', { jobId: job.id });
+  const browse = () => navigation.navigate('Main', { screen: 'Search', params: {} });
+
+  const confirmClear = () =>
+    Alert.alert('Remove all saved jobs?', `${saved.length} job${saved.length === 1 ? '' : 's'} will be removed from your list.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove all',
+        style: 'destructive',
+        onPress: () => saved.forEach((j) => toggleSave(j.id)),
+      },
+    ]);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <Header
-        title="Saved Jobs"
-        showBackButton={true}
+        title="Saved jobs"
+        subtitle={saved.length ? `${saved.length} job${saved.length === 1 ? '' : 's'}` : undefined}
+        showBackButton
         onBackPress={() => navigation.goBack()}
+        rightActions={saved.length ? [{ icon: 'trash-outline', onPress: confirmClear }] : []}
       />
-
-      {/* Select All & Sort */}
-      <View style={styles.controlsSection}>
-        <TouchableOpacity style={styles.selectAllButton}>
-          <Text style={styles.checkbox}>☐</Text>
-          <Text style={styles.selectAllText}>Select All</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.sortButton}>
-          <Text style={styles.sortIcon}>⬆️⬇️</Text>
-          <Text style={styles.sortText}>Latest First</Text>
-        </TouchableOpacity>
-      </View>
-
-      {savedJobs.length > 0 ? (
-        <ScrollView showsVerticalScrollIndicator={false}>
-          <View style={styles.jobsContainer}>
-            <Text style={styles.countText}>SHOWING {savedJobs.length} SAVED ITEMS</Text>
-
-            {savedJobs.map((job) => (
-              <View key={job.id} style={styles.jobItemContainer}>
-                <TouchableOpacity style={styles.checkbox}>
-                  <Text>☐</Text>
-                </TouchableOpacity>
-                <View style={styles.jobContent}>
-                  <JobCard
-                    job={job}
-                    onPress={() => {}}
-                  />
-                </View>
-              </View>
-            ))}
-          </View>
-        </ScrollView>
-      ) : (
-        <View style={styles.emptyState}>
-          <Text style={styles.emptyIcon}>❤️</Text>
-          <Text style={styles.emptyTitle}>No Saved Jobs</Text>
-          <Text style={styles.emptyText}>
-            Bookmark jobs you're interested in to find them here later
-          </Text>
-        </View>
-      )}
+      <FlatList
+        data={saved}
+        keyExtractor={(j) => j.id}
+        renderItem={({ item }) => <JobCard job={item} onPress={openJob} matchPercent={matchScore(item, user)} />}
+        ListHeaderComponent={
+          saved.length ? (
+            <View style={styles.banner}>
+              <Icon name="bookmark-outline" size={18} color={colors.primary} />
+              <Text style={styles.bannerText}>
+                {notApplied > 0
+                  ? `You haven't applied to ${notApplied} of these yet. Good jobs fill fast!`
+                  : "You've applied to all your saved jobs. Nice work!"}
+              </Text>
+            </View>
+          ) : null
+        }
+        ListEmptyComponent={
+          <EmptyState
+            icon="heart-outline"
+            title="No saved jobs yet"
+            message="Tap the heart on any job to save it here and apply later."
+            actionLabel="Browse jobs"
+            onAction={browse}
+          />
+        }
+        contentContainerStyle={styles.list}
+        showsVerticalScrollIndicator={false}
+      />
     </SafeAreaView>
   );
 };
@@ -76,93 +89,24 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.backgroundSecondary,
   },
-  controlsSection: {
-    flexDirection: 'row',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    gap: 8,
+  list: {
+    padding: 20,
+    flexGrow: 1,
   },
-  selectAllButton: {
-    flex: 1,
+  banner: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 6,
+    gap: 10,
+    backgroundColor: colors.primaryLight,
+    borderRadius: radius.md,
+    padding: 12,
+    marginBottom: 14,
   },
-  checkbox: {
-    fontSize: 16,
-    marginRight: 6,
-  },
-  selectAllText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.dark,
-  },
-  sortButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 6,
-    gap: 4,
-  },
-  sortIcon: {
-    fontSize: 14,
-  },
-  sortText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.dark,
-  },
-  jobsContainer: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  countText: {
-    fontSize: 11,
-    color: colors.gray,
-    letterSpacing: 0.5,
-    marginBottom: 12,
-    fontWeight: '600',
-  },
-  jobItemContainer: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 12,
-  },
-  jobContent: {
+  bannerText: {
     flex: 1,
-    marginLeft: 12,
-  },
-  emptyState: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-  },
-  emptyIcon: {
-    fontSize: 60,
-    marginBottom: 16,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.dark,
-    marginBottom: 8,
-  },
-  emptyText: {
     fontSize: 13,
-    color: colors.gray,
-    textAlign: 'center',
-    lineHeight: 20,
+    color: colors.darkSecondary,
+    lineHeight: 18,
   },
 });
 

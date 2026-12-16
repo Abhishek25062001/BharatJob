@@ -1,77 +1,95 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
   ActivityIndicator,
   Animated,
+  Easing,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { BrandLogo } from '../../components/BrandLogo';
+import { Icon } from '../../components/Icon';
 import { colors } from '../../theme/colors';
 
+/**
+ * Shown by RootNavigator (outside the NavigationContainer) while the store
+ * hydrates, so it must not use any navigation hooks.
+ */
 const SplashScreen = () => {
-  const scaleAnim = React.useRef(new Animated.Value(0.8)).current;
+  const logoOpacity = useRef(new Animated.Value(0)).current;
+  const logoScale = useRef(new Animated.Value(0.82)).current;
+  const textOpacity = useRef(new Animated.Value(0)).current;
+  const textOffset = useRef(new Animated.Value(10)).current;
 
-  React.useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(scaleAnim, {
-          toValue: 1.2,
-          duration: 1000,
+  useEffect(() => {
+    Animated.sequence([
+      Animated.parallel([
+        Animated.timing(logoOpacity, {
+          toValue: 1,
+          duration: 450,
+          easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
-        Animated.timing(scaleAnim, {
-          toValue: 0.8,
-          duration: 1000,
+        Animated.spring(logoScale, {
+          toValue: 1,
+          friction: 6,
+          tension: 70,
           useNativeDriver: true,
         }),
-      ])
-    ).start();
-  }, []);
+      ]),
+      Animated.parallel([
+        Animated.timing(textOpacity, {
+          toValue: 1,
+          duration: 380,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(textOffset, {
+          toValue: 0,
+          duration: 380,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]),
+    ]).start();
+  }, [logoOpacity, logoScale, textOpacity, textOffset]);
 
   return (
-    <View style={styles.container}>
-      <Animated.View
-        style={[
-          styles.logoContainer,
-          {
-            transform: [{ scale: scaleAnim }],
-          },
-        ]}
-      >
-        <View style={styles.logoCircle}>
-          <Text style={styles.logoIcon}>⚡</Text>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <StatusBar barStyle="dark-content" backgroundColor={colors.white} />
+
+      <View style={styles.center}>
+        <Animated.View style={{ opacity: logoOpacity, transform: [{ scale: logoScale }] }}>
+          <BrandLogo size={96} showWordmark wordmarkSize={36} />
+        </Animated.View>
+
+        <Animated.View
+          style={[
+            styles.copy,
+            { opacity: textOpacity, transform: [{ translateY: textOffset }] },
+          ]}
+        >
+          <Text style={styles.tagline}>Sahi Job, Sahi Waqt Par</Text>
+          <Text style={styles.subtitle}>India's trusted app for local & verified jobs</Text>
+          <ActivityIndicator style={styles.loader} color={colors.primary} />
+        </Animated.View>
+      </View>
+
+      <Animated.View style={[styles.footer, { opacity: textOpacity }]}>
+        <View style={styles.verifiedRow}>
+          <Icon name="shield-checkmark" size={16} color={colors.success} />
+          <Text style={styles.verifiedText}>100% VERIFIED EMPLOYERS</Text>
+        </View>
+        <View style={styles.madeRow}>
+          <View style={[styles.stripe, styles.saffron]} />
+          <View style={[styles.stripe, styles.white]} />
+          <View style={[styles.stripe, styles.green]} />
+          <Text style={styles.madeText}>Made for Bharat</Text>
         </View>
       </Animated.View>
-
-      <Text style={styles.title}>Sahi Job, Sahi Waqt Par</Text>
-      <Text style={styles.subtitle}>
-        India's most trusted platform{'\n'}for local & verified hiring.
-      </Text>
-
-      <View style={styles.progressContainer}>
-        <View style={styles.progressBar} />
-        <ActivityIndicator
-          size="small"
-          color={colors.primary}
-          style={styles.loader}
-        />
-      </View>
-
-      <Text style={styles.connectingText}>Connecting to verified jobs...</Text>
-
-      <View style={styles.iconsContainer}>
-        <Text style={styles.icon}>🛡️</Text>
-        <Text style={styles.icon}>🌍</Text>
-        <Text style={styles.icon}>✨</Text>
-      </View>
-
-      <View style={styles.footer}>
-        <Text style={styles.verifiedText}>100% VERIFIED EMPLOYERS</Text>
-        <Text style={styles.companyText}>
-          BHARATJOBS TECH PVT LTD · MADE FOR BHARAT
-        </Text>
-      </View>
-    </View>
+    </SafeAreaView>
   );
 };
 
@@ -79,87 +97,77 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.white,
+  },
+  center: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: 32,
   },
-  logoContainer: {
-    marginBottom: 40,
-  },
-  logoCircle: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
+  copy: {
     alignItems: 'center',
+    marginTop: 20,
   },
-  logoIcon: {
-    fontSize: 60,
-  },
-  title: {
-    fontSize: 24,
+  tagline: {
+    fontSize: 18,
     fontWeight: '700',
-    color: colors.dark,
+    color: colors.darkSecondary,
     textAlign: 'center',
-    marginBottom: 8,
   },
   subtitle: {
     fontSize: 14,
     color: colors.gray,
     textAlign: 'center',
+    marginTop: 6,
     lineHeight: 20,
-    marginBottom: 40,
-  },
-  progressContainer: {
-    width: 80,
-    height: 4,
-    backgroundColor: colors.border,
-    borderRadius: 2,
-    marginBottom: 20,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  progressBar: {
-    width: '30%',
-    height: '100%',
-    backgroundColor: colors.primary,
-    borderRadius: 2,
   },
   loader: {
-    position: 'absolute',
-    right: -30,
-  },
-  connectingText: {
-    fontSize: 14,
-    color: colors.primary,
-    marginTop: 12,
-    marginBottom: 40,
-    fontWeight: '500',
-  },
-  iconsContainer: {
-    flexDirection: 'row',
-    gap: 20,
-    marginBottom: 60,
-  },
-  icon: {
-    fontSize: 28,
+    marginTop: 32,
   },
   footer: {
     alignItems: 'center',
-    marginTop: 40,
+    paddingBottom: 20,
+  },
+  verifiedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.successLight,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
   },
   verifiedText: {
+    marginLeft: 6,
     fontSize: 12,
-    fontWeight: '700',
-    color: colors.dark,
-    letterSpacing: 1,
-    marginBottom: 4,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+    color: colors.success,
   },
-  companyText: {
-    fontSize: 10,
-    color: colors.gray,
-    letterSpacing: 0.5,
+  madeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 14,
+  },
+  stripe: {
+    width: 10,
+    height: 3,
+    borderRadius: 2,
+    marginRight: 2,
+  },
+  saffron: {
+    backgroundColor: '#FF9933',
+  },
+  white: {
+    backgroundColor: colors.border,
+  },
+  green: {
+    backgroundColor: '#138808',
+  },
+  madeText: {
+    marginLeft: 6,
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.grayMedium,
   },
 });
 
