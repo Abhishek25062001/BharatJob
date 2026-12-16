@@ -1,24 +1,29 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  StatusBar,
-} from 'react-native';
+import { StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../theme/colors';
-import { typography } from '../theme/typography';
+import { Icon } from './Icon';
+
+interface HeaderAction {
+  /** Ionicons name, e.g. "share-social-outline" */
+  icon: string;
+  onPress: () => void;
+  color?: string;
+  badge?: number;
+}
 
 interface HeaderProps {
   title?: string;
   subtitle?: string;
   onBackPress?: () => void;
-  rightAction?: {
-    icon: string;
-    onPress: () => void;
-  };
+  /** Single action (kept for older screens) */
+  rightAction?: HeaderAction;
+  /** One or more actions on the right */
+  rightActions?: HeaderAction[];
   showBackButton?: boolean;
   backgroundColor?: string;
+  /** Hide the bottom border */
+  borderless?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -26,39 +31,65 @@ export const Header: React.FC<HeaderProps> = ({
   subtitle,
   onBackPress,
   rightAction,
+  rightActions,
   showBackButton = false,
   backgroundColor = colors.white,
+  borderless = false,
 }) => {
+  const actions = rightActions ?? (rightAction ? [rightAction] : []);
+  const insets = useSafeAreaInsets();
   return (
     <>
       <StatusBar barStyle="dark-content" backgroundColor={backgroundColor} />
-      <View style={[styles.container, { backgroundColor }]}>
-        <View style={styles.leftSection}>
+      <View style={[styles.container, { backgroundColor }, borderless && styles.borderless]}>
+        {/* The header sits just below the safe-area padding of its screen. Paint that strip in the
+            header's colour so the status bar blends into the header instead of the screen background. */}
+        <View
+          pointerEvents="none"
+          style={[styles.statusCover, { top: -insets.top, height: insets.top, backgroundColor }]}
+        />
+        <View style={styles.side}>
           {showBackButton && (
             <TouchableOpacity
               onPress={onBackPress}
-              style={styles.backButton}
+              style={styles.iconButton}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              accessibilityLabel="Go back"
             >
-              <Text style={styles.backText}>{'<'}</Text>
+              <Icon name="chevron-back" size={24} color={colors.dark} />
             </TouchableOpacity>
           )}
         </View>
 
-        <View style={styles.centerSection}>
-          {title && <Text style={styles.title}>{title}</Text>}
-          {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+        <View style={styles.center}>
+          {title ? (
+            <Text style={styles.title} numberOfLines={1}>
+              {title}
+            </Text>
+          ) : null}
+          {subtitle ? (
+            <Text style={styles.subtitle} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          ) : null}
         </View>
 
-        <View style={styles.rightSection}>
-          {rightAction && (
+        <View style={[styles.side, styles.right]}>
+          {actions.map((a) => (
             <TouchableOpacity
-              onPress={rightAction.onPress}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              key={a.icon}
+              onPress={a.onPress}
+              style={styles.iconButton}
+              hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
             >
-              <Text style={styles.actionText}>{rightAction.icon}</Text>
+              <Icon name={a.icon} size={22} color={a.color ?? colors.dark} />
+              {a.badge ? (
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{a.badge > 9 ? '9+' : a.badge}</Text>
+                </View>
+              ) : null}
             </TouchableOpacity>
-          )}
+          ))}
         </View>
       </View>
     </>
@@ -69,41 +100,59 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
+    paddingHorizontal: 12,
+    height: 56,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
-  leftSection: {
-    flex: 0.15,
+  borderless: {
+    borderBottomWidth: 0,
   },
-  centerSection: {
-    flex: 0.7,
+  statusCover: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+  },
+  side: {
+    width: 80,
+    flexDirection: 'row',
     alignItems: 'center',
   },
-  rightSection: {
-    flex: 0.15,
-    alignItems: 'flex-end',
+  right: {
+    justifyContent: 'flex-end',
   },
-  backButton: {
-    padding: 8,
+  center: {
+    flex: 1,
+    alignItems: 'center',
   },
-  backText: {
-    fontSize: 24,
-    fontWeight: '600',
-    color: colors.dark,
+  iconButton: {
+    padding: 6,
   },
   title: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '700',
     color: colors.dark,
   },
   subtitle: {
     fontSize: 12,
     color: colors.gray,
-    marginTop: 2,
+    marginTop: 1,
   },
-  actionText: {
-    fontSize: 20,
+  badge: {
+    position: 'absolute',
+    top: 2,
+    right: 0,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: colors.error,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  badgeText: {
+    color: colors.white,
+    fontSize: 10,
+    fontWeight: '700',
   },
 });

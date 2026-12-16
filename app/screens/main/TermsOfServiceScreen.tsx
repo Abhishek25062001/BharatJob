@@ -1,119 +1,141 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  SafeAreaView,
-  ScrollView,
-} from 'react-native';
-import { colors } from '../../theme/colors';
+import { Alert, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+
 import { Header } from '../../components/Header';
+import { Icon } from '../../components/Icon';
+import { RootScreenProps } from '../../navigation/types';
+import { colors, radius } from '../../theme/colors';
 
-const TermsOfServiceScreen = ({ navigation }: any) => {
+const LAST_UPDATED = '1 December 2026';
+
+const KEY_POINTS = [
+  'BharatJobs is free for job seekers. We never charge you to apply.',
+  'Keep your profile honest and up to date.',
+  'Report any recruiter who asks you for money.',
+];
+
+const SECTIONS: { title: string; body?: string; bullets?: string[] }[] = [
+  {
+    title: 'Acceptance of terms',
+    body: 'By creating an account or using the BharatJobs app, you agree to these Terms of Service. If you do not agree, please do not use the app.',
+  },
+  {
+    title: 'Who can use BharatJobs',
+    body: 'You must be at least 18 years old and legally allowed to work in India. You may hold only one account, registered with a mobile number that belongs to you.',
+  },
+  {
+    title: 'Your account and profile',
+    body: 'You are responsible for the information in your profile and resume. You agree to:',
+    bullets: [
+      'Provide accurate details about your name, experience, education and skills',
+      'Keep your OTP and login private and never share it with anyone',
+      'Update your profile when your details change',
+      'Not create accounts for other people without their permission',
+    ],
+  },
+  {
+    title: 'Applying for jobs',
+    body: 'When you apply, your profile, resume and contact preferences are shared with the recruiter for that job. Employers make their own hiring decisions — BharatJobs does not guarantee interviews, offers or employment.',
+  },
+  {
+    title: 'Acceptable use',
+    body: 'To keep BharatJobs safe for everyone, you must not:',
+    bullets: [
+      'Post false, misleading or offensive content',
+      'Harass, threaten or abuse recruiters or other users',
+      'Use the app for any illegal activity or to collect other users’ data',
+      'Copy, modify or reverse engineer the app or its content',
+    ],
+  },
+  {
+    title: 'Payments and fake jobs',
+    body: 'Job seekers never have to pay to use BharatJobs or to get a job listed on it. If any recruiter asks you for a registration fee, deposit or other payment, do not pay and report the job from Help & support.',
+  },
+  {
+    title: 'Disclaimer and liability',
+    body: 'The app is provided “as is”. While we verify recruiters and review job posts, we cannot guarantee the accuracy of every listing. To the extent allowed by law, BharatJobs is not liable for losses arising from your dealings with employers.',
+  },
+  {
+    title: 'Ending your account',
+    body: 'You can delete your account at any time from Settings. We may suspend accounts that break these terms, especially in cases of fraud or abuse.',
+  },
+  {
+    title: 'Changes to these terms',
+    body: 'We may update these terms from time to time. We will notify you in the app before major changes take effect. Continuing to use BharatJobs means you accept the updated terms.',
+  },
+  {
+    title: 'Governing law',
+    body: 'These terms are governed by the laws of India. Any disputes are subject to the exclusive jurisdiction of the courts of Pune, Maharashtra.',
+  },
+];
+
+const TermsOfServiceScreen = ({ navigation }: RootScreenProps<'TermsOfService'>) => {
+  const insets = useSafeAreaInsets();
+
   return (
-    <SafeAreaView style={styles.container}>
-      <Header
-        title="Terms of Service"
-        showBackButton={true}
-        onBackPress={() => navigation.goBack()}
-      />
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <Header title="Terms of service" showBackButton onBackPress={() => navigation.goBack()} />
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.docHeader}>
+          <View style={styles.docIcon}>
+            <Icon name="reader-outline" size={24} color={colors.primary} />
+          </View>
+          <Text style={styles.docTitle}>Terms of Service</Text>
+          <Text style={styles.updated}>Last updated {LAST_UPDATED}</Text>
+        </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={styles.content}>
-          <Text style={styles.lastUpdated}>Last Updated: January 15, 2024</Text>
+        <View style={styles.summary}>
+          <Text style={styles.summaryTitle}>The short version</Text>
+          {KEY_POINTS.map((p) => (
+            <View key={p} style={styles.summaryItem}>
+              <Icon name="checkmark-circle" size={17} color={colors.primary} />
+              <Text style={styles.summaryText}>{p}</Text>
+            </View>
+          ))}
+        </View>
 
-          <Section
-            title="1. Acceptance of Terms"
-            content="By accessing and using the BharatJobs platform, you accept and agree to be bound by the terms and provision of this agreement. If you do not agree to abide by the above, please do not use this service."
-          />
+        {SECTIONS.map((s, i) => (
+          <View key={s.title} style={styles.section}>
+            <Text style={styles.sectionTitle}>
+              <Text style={styles.sectionNumber}>{i + 1}. </Text>
+              {s.title}
+            </Text>
+            {s.body ? <Text style={styles.body}>{s.body}</Text> : null}
+            {s.bullets?.map((b) => (
+              <View key={b} style={styles.bullet}>
+                <View style={styles.bulletDot} />
+                <Text style={styles.bulletText}>{b}</Text>
+              </View>
+            ))}
+          </View>
+        ))}
 
-          <Section
-            title="2. Use License"
-            content="Permission is granted to temporarily download one copy of the materials (information or software) on BharatJobs for personal, non-commercial transitory viewing only. This is the grant of a license, not a transfer of title, and under this license you may not:"
-          />
-
-          <BulletPoints points={[
-            'Modify or copy the materials',
-            'Use the materials for any commercial purpose',
-            'Attempt to decompile or reverse engineer any software',
-            'Remove any copyright or other proprietary notations',
-            'Transfer the materials to another person or "mirror" the materials on any other server',
-          ]} />
-
-          <Section
-            title="3. Disclaimer"
-            content="The materials on BharatJobs are provided 'as is'. BharatJobs makes no warranties, expressed or implied, and hereby disclaims and negates all other warranties including, without limitation, implied warranties or conditions of merchantability, fitness for a particular purpose, or non-infringement of intellectual property or other violation of rights."
-          />
-
-          <Section
-            title="4. Limitations"
-            content="In no event shall BharatJobs or its suppliers be liable for any damages (including, without limitation, damages for loss of data or profit, or due to business interruption) arising out of the use or inability to use the materials on BharatJobs."
-          />
-
-          <Section
-            title="5. User Responsibilities"
-            content="As a user of BharatJobs, you agree to:"
-          />
-
-          <BulletPoints points={[
-            'Provide accurate and complete information',
-            'Not use the platform for illegal activities',
-            'Respect the privacy and intellectual property of others',
-            'Not harass, abuse, or threaten other users',
-            'Maintain confidentiality of your account credentials',
-          ]} />
-
-          <Section
-            title="6. Modifications of Terms"
-            content="BharatJobs may revise these terms of service for its website at any time without notice. By using this website, you are agreeing to be bound by the then current version of these terms of service."
-          />
-
-          <Section
-            title="7. Governing Law"
-            content="These terms and conditions are governed by and construed in accordance with the laws of India, and you irrevocably submit to the exclusive jurisdiction of the courts in that location."
-          />
-
-          <Section
-            title="8. Contact Information"
-            content="If you have any questions about these Terms of Service, please contact us at:"
-          />
-
-          <ContactInfo
-            email="support@bharatjobs.com"
-            phone="+91-9999-999-999"
-            address="BharatJobs Tech Pvt Ltd, Made for Bharat"
-          />
+        <View style={styles.contact}>
+          <Text style={styles.contactTitle}>Questions about these terms?</Text>
+          <TouchableOpacity
+            style={styles.contactRow}
+            onPress={() =>
+              Linking.openURL('mailto:legal@bharatjobs.example').catch(() =>
+                Alert.alert('Email us', 'Write to legal@bharatjobs.example and we’ll reply within 2 working days.'),
+              )
+            }
+          >
+            <Icon name="mail-outline" size={16} color={colors.primary} />
+            <Text style={styles.contactLink}>legal@bharatjobs.example</Text>
+          </TouchableOpacity>
+          <View style={styles.contactRow}>
+            <Icon name="location-outline" size={16} color={colors.gray} />
+            <Text style={styles.contactText}>BharatJobs Technologies, Baner, Pune 411045</Text>
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
   );
 };
-
-const Section = ({ title, content }: any) => (
-  <View style={styles.section}>
-    <Text style={styles.sectionTitle}>{title}</Text>
-    <Text style={styles.sectionContent}>{content}</Text>
-  </View>
-);
-
-const BulletPoints = ({ points }: any) => (
-  <View style={styles.bulletContainer}>
-    {points.map((point: string, idx: number) => (
-      <View key={idx} style={styles.bulletItem}>
-        <Text style={styles.bullet}>•</Text>
-        <Text style={styles.bulletText}>{point}</Text>
-      </View>
-    ))}
-  </View>
-);
-
-const ContactInfo = ({ email, phone, address }: any) => (
-  <View style={styles.contactInfo}>
-    <Text style={styles.contactLabel}>Email: {email}</Text>
-    <Text style={styles.contactLabel}>Phone: {phone}</Text>
-    <Text style={styles.contactLabel}>Address: {address}</Text>
-  </View>
-);
 
 const styles = StyleSheet.create({
   container: {
@@ -121,61 +143,126 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   content: {
-    paddingHorizontal: 16,
-    paddingVertical: 20,
+    paddingHorizontal: 20,
+    paddingTop: 20,
   },
-  lastUpdated: {
-    fontSize: 11,
-    color: colors.gray,
+  docHeader: {
+    alignItems: 'flex-start',
     marginBottom: 20,
-    fontStyle: 'italic',
+  },
+  docIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  docTitle: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: colors.dark,
+    letterSpacing: -0.4,
+  },
+  updated: {
+    fontSize: 13,
+    color: colors.gray,
+    marginTop: 4,
+  },
+  summary: {
+    backgroundColor: colors.backgroundSecondary,
+    borderRadius: radius.lg,
+    padding: 16,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  summaryTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: colors.dark,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    marginBottom: 10,
+  },
+  summaryItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 8,
+  },
+  summaryText: {
+    flex: 1,
+    marginLeft: 8,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.darkSecondary,
   },
   section: {
-    marginBottom: 20,
+    marginTop: 22,
   },
   sectionTitle: {
-    fontSize: 14,
+    fontSize: 17,
     fontWeight: '700',
     color: colors.dark,
     marginBottom: 8,
   },
-  sectionContent: {
-    fontSize: 13,
-    color: colors.dark,
-    lineHeight: 20,
+  sectionNumber: {
+    color: colors.primary,
   },
-  bulletContainer: {
-    marginBottom: 20,
-    marginLeft: 8,
-  },
-  bulletItem: {
-    flexDirection: 'row',
-    marginBottom: 8,
+  body: {
+    fontSize: 15,
+    lineHeight: 23,
+    color: colors.darkSecondary,
   },
   bullet: {
-    marginRight: 8,
-    fontSize: 12,
-    color: colors.primary,
-    fontWeight: '700',
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginTop: 8,
+    paddingLeft: 4,
+  },
+  bulletDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.primary,
+    marginTop: 9,
+    marginRight: 12,
   },
   bulletText: {
     flex: 1,
-    fontSize: 13,
-    color: colors.dark,
-    lineHeight: 20,
+    fontSize: 15,
+    lineHeight: 23,
+    color: colors.darkSecondary,
   },
-  contactInfo: {
-    backgroundColor: colors.backgroundSecondary,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    marginTop: 20,
-    marginBottom: 20,
+  contact: {
+    marginTop: 28,
+    padding: 16,
+    borderRadius: radius.lg,
+    backgroundColor: colors.primaryLight,
   },
-  contactLabel: {
-    fontSize: 12,
+  contactTitle: {
+    fontSize: 15,
+    fontWeight: '700',
     color: colors.dark,
-    marginBottom: 6,
+    marginBottom: 10,
+  },
+  contactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  contactLink: {
+    marginLeft: 8,
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.primary,
+  },
+  contactText: {
+    flex: 1,
+    marginLeft: 8,
+    fontSize: 14,
+    color: colors.darkSecondary,
   },
 });
 

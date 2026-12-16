@@ -1,88 +1,156 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  SafeAreaView,
-  ScrollView,
-} from 'react-native';
-import { colors } from '../../theme/colors';
+import { Alert, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+
 import { Header } from '../../components/Header';
+import { Icon } from '../../components/Icon';
+import { RootScreenProps } from '../../navigation/types';
+import { colors, radius } from '../../theme/colors';
 
-const PrivacyPolicyScreen = ({ navigation }: any) => {
+const LAST_UPDATED = '1 December 2026';
+
+const HIGHLIGHTS = [
+  { icon: 'ban-outline', text: 'We never sell your personal data.' },
+  { icon: 'eye-off-outline', text: 'Your phone number stays hidden until you choose to share it.' },
+  { icon: 'trash-outline', text: 'You can delete your account and data at any time.' },
+];
+
+const SECTIONS: { title: string; body?: string; bullets?: string[] }[] = [
+  {
+    title: 'Information we collect',
+    body: 'We collect the information you give us when you:',
+    bullets: [
+      'Sign up with your mobile number and verify it with an OTP',
+      'Build your profile and resume — skills, experience, education and languages',
+      'Apply for jobs, schedule interviews or chat with recruiters',
+      'Contact our support team or report a job',
+    ],
+  },
+  {
+    title: 'How we use your information',
+    body: 'We use your information to:',
+    bullets: [
+      'Show you jobs that match your skills, salary expectations and city',
+      'Share your profile with recruiters when you apply for their jobs',
+      'Send notifications about applications, interviews and messages',
+      'Keep the platform safe by detecting fake jobs and fraud',
+      'Improve BharatJobs and fix problems',
+    ],
+  },
+  {
+    title: 'What recruiters can see',
+    body: 'Recruiters see your name, preferred role, city, skills, experience, education and resume. Your expected salary is shown only if you turn on “Show salary expectation” in Settings. You can hide your profile from recruiter search at any time.',
+  },
+  {
+    title: 'Sharing of information',
+    body: 'We share information only:',
+    bullets: [
+      'With employers you apply to or choose to chat with',
+      'With service providers who help us run the app, under strict contracts',
+      'When required by law or to protect the safety of our users',
+    ],
+  },
+  {
+    title: 'Data security',
+    body: 'Your data is encrypted in transit and stored on secure servers in India. Access is limited to staff who need it to support you. No method of storage is 100% secure, so please keep your OTP private.',
+  },
+  {
+    title: 'Your rights',
+    body: 'Under India’s Digital Personal Data Protection Act, you have the right to:',
+    bullets: [
+      'Access and download the personal data we hold about you',
+      'Correct inaccurate or incomplete information',
+      'Withdraw consent and delete your account',
+      'Turn off notifications and WhatsApp updates in Settings',
+      'Raise a complaint with our Grievance Officer',
+    ],
+  },
+  {
+    title: 'Children’s privacy',
+    body: 'BharatJobs is meant for people aged 18 and above. We do not knowingly collect information from anyone under 18, and will delete it if we learn that we have.',
+  },
+  {
+    title: 'Changes to this policy',
+    body: 'If we make important changes to this policy, we will notify you in the app and update the date at the top of this page.',
+  },
+];
+
+const PrivacyPolicyScreen = ({ navigation }: RootScreenProps<'PrivacyPolicy'>) => {
+  const insets = useSafeAreaInsets();
+
+  const email = () =>
+    Linking.openURL('mailto:privacy@bharatjobs.example').catch(() =>
+      Alert.alert('Email us', 'Write to privacy@bharatjobs.example and we’ll reply within 2 working days.'),
+    );
+
   return (
-    <SafeAreaView style={styles.container}>
-      <Header
-        title="Privacy Policy"
-        showBackButton={true}
-        onBackPress={() => navigation.goBack()}
-      />
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <Header title="Privacy policy" showBackButton onBackPress={() => navigation.goBack()} />
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.docHeader}>
+          <View style={styles.docIcon}>
+            <Icon name="shield-checkmark-outline" size={24} color={colors.success} />
+          </View>
+          <Text style={styles.docTitle}>Privacy Policy</Text>
+          <Text style={styles.updated}>Last updated {LAST_UPDATED}</Text>
+        </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={styles.content}>
-          <Text style={styles.lastUpdated}>Last Updated: January 15, 2024</Text>
+        <Text style={styles.intro}>
+          Your trust matters to us. This policy explains what information BharatJobs collects, how we
+          use it, and the choices you have.
+        </Text>
 
-          <Text style={styles.intro}>
-            At BharatJobs, we are committed to protecting your privacy. This Privacy
-            Policy explains how we collect, use, disclose, and safeguard your
-            information.
+        <View style={styles.highlights}>
+          {HIGHLIGHTS.map((h) => (
+            <View key={h.text} style={styles.highlight}>
+              <View style={styles.highlightIcon}>
+                <Icon name={h.icon} size={16} color={colors.success} />
+              </View>
+              <Text style={styles.highlightText}>{h.text}</Text>
+            </View>
+          ))}
+        </View>
+
+        {SECTIONS.map((s, i) => (
+          <View key={s.title} style={styles.section}>
+            <Text style={styles.sectionTitle}>
+              <Text style={styles.sectionNumber}>{i + 1}. </Text>
+              {s.title}
+            </Text>
+            {s.body ? <Text style={styles.body}>{s.body}</Text> : null}
+            {s.bullets?.map((b) => (
+              <View key={b} style={styles.bullet}>
+                <View style={styles.bulletDot} />
+                <Text style={styles.bulletText}>{b}</Text>
+              </View>
+            ))}
+          </View>
+        ))}
+
+        <View style={styles.contact}>
+          <Text style={styles.contactTitle}>Grievance Officer</Text>
+          <Text style={styles.contactText}>
+            For privacy questions or to exercise your rights, contact our Grievance Officer. We respond
+            within 30 days.
           </Text>
-
-          <Section title="1. Information We Collect" content="We collect information you provide directly, such as when you:
-• Create an account
-• Upload your resume
-• Apply for jobs
-• Communicate with recruiters
-• Update your profile
-• Contact our support team" />
-
-          <Section title="2. How We Use Your Information" content="We use your information to:
-• Connect you with job opportunities
-• Communicate with you about applications and interviews
-• Improve our services
-• Send notifications and updates
-• Ensure platform security
-• Comply with legal obligations" />
-
-          <Section title="3. Data Protection" content="We implement appropriate technical and organizational measures to protect your personal data against unauthorized access, alteration, disclosure, or destruction. However, no internet transmission is completely secure." />
-
-          <Section title="4. Sharing of Information" content="We may share your information with:
-• Recruiters and employers (with your consent)
-• Service providers assisting us in operations
-• Law enforcement when required by law
-• Other parties as necessary to protect rights and safety" />
-
-          <Section title="5. Your Rights" content="You have the right to:
-• Access your personal data
-• Correct inaccurate information
-• Request deletion of your data
-• Opt-out of communications
-• Data portability
-• Lodge a complaint with authorities" />
-
-          <Section title="6. Cookies" content="We use cookies and similar technologies to enhance your experience. You can control cookie settings through your browser preferences." />
-
-          <Section title="7. Children's Privacy" content="BharatJobs does not knowingly collect information from children under 18 years of age. If we become aware that a child has provided us with personal information, we will delete such information promptly." />
-
-          <Section title="8. Policy Updates" content="We may update this Privacy Policy periodically. We will notify you of any changes by posting the new policy on this page and updating the 'Last Updated' date." />
-
-          <Section title="9. Contact Us" content="If you have questions about this Privacy Policy or our privacy practices, please contact us at:
-
-Email: privacy@bharatjobs.com
-Phone: +91-9999-999-999
-Address: BharatJobs Tech Pvt Ltd, Made for Bharat" />
+          <TouchableOpacity style={styles.contactRow} onPress={email}>
+            <Icon name="mail-outline" size={16} color={colors.primary} />
+            <Text style={styles.contactLink}>privacy@bharatjobs.example</Text>
+          </TouchableOpacity>
+          <View style={styles.contactRow}>
+            <Icon name="location-outline" size={16} color={colors.gray} />
+            <Text style={[styles.contactText, styles.contactAddress]}>
+              BharatJobs Technologies, Baner, Pune 411045
+            </Text>
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
   );
 };
-
-const Section = ({ title, content }: any) => (
-  <View style={styles.section}>
-    <Text style={styles.sectionTitle}>{title}</Text>
-    <Text style={styles.sectionContent}>{content}</Text>
-  </View>
-);
 
 const styles = StyleSheet.create({
   container: {
@@ -90,34 +158,137 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   content: {
-    paddingHorizontal: 16,
-    paddingVertical: 20,
+    paddingHorizontal: 20,
+    paddingTop: 20,
   },
-  lastUpdated: {
-    fontSize: 11,
+  docHeader: {
+    alignItems: 'flex-start',
+    marginBottom: 14,
+  },
+  docIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: colors.successLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  docTitle: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: colors.dark,
+    letterSpacing: -0.4,
+  },
+  updated: {
+    fontSize: 13,
     color: colors.gray,
-    marginBottom: 12,
-    fontStyle: 'italic',
+    marginTop: 4,
   },
   intro: {
-    fontSize: 13,
-    color: colors.dark,
+    fontSize: 15,
+    lineHeight: 23,
+    color: colors.darkSecondary,
+    marginBottom: 16,
+  },
+  highlights: {
+    backgroundColor: colors.successLight,
+    borderRadius: radius.lg,
+    padding: 16,
+    paddingBottom: 8,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    marginBottom: 8,
+  },
+  highlight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  highlightIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  highlightText: {
+    flex: 1,
+    marginLeft: 10,
+    fontSize: 14,
     lineHeight: 20,
-    marginBottom: 20,
+    color: colors.darkSecondary,
+    fontWeight: '500',
   },
   section: {
-    marginBottom: 20,
+    marginTop: 22,
   },
   sectionTitle: {
-    fontSize: 14,
+    fontSize: 17,
     fontWeight: '700',
     color: colors.dark,
     marginBottom: 8,
   },
-  sectionContent: {
-    fontSize: 13,
+  sectionNumber: {
+    color: colors.primary,
+  },
+  body: {
+    fontSize: 15,
+    lineHeight: 23,
+    color: colors.darkSecondary,
+  },
+  bullet: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginTop: 8,
+    paddingLeft: 4,
+  },
+  bulletDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.primary,
+    marginTop: 9,
+    marginRight: 12,
+  },
+  bulletText: {
+    flex: 1,
+    fontSize: 15,
+    lineHeight: 23,
+    color: colors.darkSecondary,
+  },
+  contact: {
+    marginTop: 28,
+    padding: 16,
+    borderRadius: radius.lg,
+    backgroundColor: colors.primaryLight,
+  },
+  contactTitle: {
+    fontSize: 15,
+    fontWeight: '700',
     color: colors.dark,
+    marginBottom: 6,
+  },
+  contactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  contactLink: {
+    marginLeft: 8,
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.primary,
+  },
+  contactText: {
+    fontSize: 14,
     lineHeight: 20,
+    color: colors.darkSecondary,
+  },
+  contactAddress: {
+    flex: 1,
+    marginLeft: 8,
   },
 });
 

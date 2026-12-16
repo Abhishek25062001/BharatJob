@@ -1,157 +1,232 @@
 import React, { useState } from 'react';
 import {
-  View,
-  Text,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
   StyleSheet,
+  Text,
   TextInput,
   TouchableOpacity,
-  SafeAreaView,
-  ScrollView,
-  Alert,
+  View,
 } from 'react-native';
-import { colors } from '../../theme/colors';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+
+import { BrandLogo } from '../../components/BrandLogo';
 import { Button } from '../../components/Button';
+import { Icon } from '../../components/Icon';
+import { DEMO_OTP } from '../../data/seed';
+import { AppNavigation, AuthScreenProps } from '../../navigation/types';
 import { useAuthStore } from '../../store/authStore';
+import { colors, radius } from '../../theme/colors';
 
-export const SignInScreen = ({ navigation }: any) => {
-  const [phoneNumber, setPhoneNumber] = useState('98765 43210');
-  const [loading, setLoading] = useState(false);
-  const { setIsLoggedIn, setUser } = useAuthStore();
+/** Keeps at most 10 digits; drops a pasted +91 / 0 prefix. */
+const toDigits = (text: string) => {
+  let digits = text.replace(/\D/g, '');
+  if (digits.length >= 12 && digits.startsWith('91')) digits = digits.slice(2);
+  else if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+  return digits.slice(0, 10);
+};
 
-  const handleGetOTP = async () => {
-    if (!phoneNumber.replace(/\s/g, '').match(/^\d{10}$/)) {
-      Alert.alert('Invalid', 'Please enter a valid 10-digit phone number');
-      return;
-    }
+/** "9876543210" -> "98765 43210" */
+const formatPhone = (digits: string) =>
+  digits.length > 5 ? `${digits.slice(0, 5)} ${digits.slice(5)}` : digits;
 
-    setLoading(true);
-    // Simulate API call
-    setTimeout(() => {
-      setLoading(false);
-      Alert.alert('Success', 'OTP sent to your phone number');
-      navigation.navigate('ProfileSetup');
-    }, 1500);
+const validatePhone = (digits: string): string | null => {
+  if (digits.length === 0) return 'Please enter your mobile number';
+  if (digits.length < 10) return 'Mobile number must be 10 digits';
+  if (!/^[6-9]/.test(digits)) return 'Indian mobile numbers start with 6, 7, 8 or 9';
+  return null;
+};
+
+type QuickMethod = 'google' | 'email';
+
+const SignInScreen = ({ navigation }: AuthScreenProps<'SignIn'>) => {
+  const appNavigation = useNavigation<AppNavigation>();
+  const requestOtp = useAuthStore((s) => s.requestOtp);
+  const quickLogin = useAuthStore((s) => s.quickLogin);
+
+  const [digits, setDigits] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [quickLoading, setQuickLoading] = useState<QuickMethod | null>(null);
+
+  const busy = sending || quickLoading !== null;
+  const isValid = validatePhone(digits) === null;
+
+  const handleChange = (text: string) => {
+    setDigits(toDigits(text));
+    if (error) setError(null);
   };
 
-  const handleQuickLogin = (method: string) => {
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      // Mock login
-      setUser({
-        id: '1',
-        name: 'Rahul Sharma',
-        email: 'rahul@email.com',
-        phone: phoneNumber,
-        city: 'Bangalore',
-        profileStrength: 65,
-        skills: ['React', 'JavaScript'],
-        experience: 2,
-        education: 'B.Tech',
-        languages: ['English', 'Hindi'],
-      });
-      setIsLoggedIn(true);
-    }, 1500);
+  const handleGetOtp = async () => {
+    const problem = validatePhone(digits);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    const formatted = formatPhone(digits);
+    setSending(true);
+    try {
+      await requestOtp(formatted);
+      navigation.navigate('OtpVerify', { phone: formatted });
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleQuickLogin = async (method: QuickMethod) => {
+    setQuickLoading(method);
+    try {
+      // RootNavigator switches to the main app as soon as the user is logged in.
+      await quickLogin();
+    } catch {
+      setQuickLoading(null);
+    }
+  };
+
+  const changeLanguage = () => {
+    const inStack = navigation.getState().routes.some((r) => r.name === 'LanguageSelection');
+    if (inStack) {
+      navigation.popTo('LanguageSelection');
+    } else {
+      navigation.navigate('LanguageSelection');
+    }
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Sign In</Text>
-          <Text style={styles.notificationIcon}>🔔</Text>
-        </View>
-
-        <View style={styles.content}>
-          <View style={styles.logoCircle}>
-            <Text style={styles.logoIcon}>⚡</Text>
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.hero}>
+            <BrandLogo size={64} showWordmark wordmarkSize={26} />
+            <Text style={styles.headline}>Aapki Agli Job Yahan Hai</Text>
+            <Text style={styles.subtitle}>
+              Join lakhs of job seekers finding verified local jobs every day.
+            </Text>
           </View>
 
-          <Text style={styles.mainTitle}>Aapki Agli Job Yahan Hai</Text>
-          <Text style={styles.subtitle}>
-            Join 10 Lakh+ job seekers finding verified{'\n'}local opportunities
-            every day.
-          </Text>
-
-          <View style={styles.formSection}>
-            <Text style={styles.label}>ENTER MOBILE NUMBER</Text>
-            <View style={styles.phoneInputContainer}>
-              <Text style={styles.countryCode}>+91</Text>
-              <TextInput
-                style={styles.phoneInput}
-                placeholder="98765 43210"
-                value={phoneNumber}
-                onChangeText={setPhoneNumber}
-                keyboardType="phone-pad"
-                maxLength={14}
-                placeholderTextColor={colors.gray}
-              />
+          <Text style={styles.label}>Mobile number</Text>
+          <View
+            style={[
+              styles.phoneField,
+              focused && styles.phoneFieldFocused,
+              error ? styles.phoneFieldError : null,
+            ]}
+          >
+            <View style={styles.prefix}>
+              <View style={styles.flag}>
+                <View style={[styles.flagStripe, styles.flagSaffron]} />
+                <View style={[styles.flagStripe, styles.flagWhite]} />
+                <View style={[styles.flagStripe, styles.flagGreen]} />
+              </View>
+              <Text style={styles.prefixText}>+91</Text>
             </View>
-
-            <Button
-              title="Get OTP"
-              onPress={handleGetOTP}
-              variant="primary"
-              fullWidth
-              loading={loading}
-              style={styles.otpButton}
+            <TextInput
+              style={styles.phoneInput}
+              value={formatPhone(digits)}
+              onChangeText={handleChange}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              onSubmitEditing={handleGetOtp}
+              placeholder="98765 43210"
+              placeholderTextColor={colors.grayMedium}
+              keyboardType="number-pad"
+              textContentType="telephoneNumber"
+              autoComplete="tel"
+              maxLength={16}
+              returnKeyType="done"
+              editable={!busy}
+              accessibilityLabel="Mobile number"
             />
-
-            <View style={styles.privacyInfo}>
-              <Text style={styles.privacyIcon}>🛡️</Text>
-              <Text style={styles.privacyText}>
-                We value your privacy. Your number will only be used for secure
-                login and verified job alerts.
-              </Text>
-            </View>
+            {isValid ? (
+              <Icon name="checkmark-circle" size={22} color={colors.success} />
+            ) : null}
           </View>
+          {error ? (
+            <View style={styles.errorRow}>
+              <Icon name="alert-circle" size={15} color={colors.error} />
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          ) : null}
+
+          <Button
+            title="Get OTP"
+            onPress={handleGetOtp}
+            loading={sending}
+            disabled={quickLoading !== null}
+            fullWidth
+            style={styles.otpButton}
+          />
+
+          <View style={styles.hintRow}>
+            <Icon name="information-circle-outline" size={15} color={colors.accent} />
+            <Text style={styles.hintText}>
+              Demo build: OTP is <Text style={styles.hintStrong}>{DEMO_OTP}</Text>
+            </Text>
+          </View>
+          <Text style={styles.newHere}>New here? Just enter your number to sign up.</Text>
 
           <View style={styles.divider}>
             <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>OR CONTINUE WITH</Text>
+            <Text style={styles.dividerText}>OR</Text>
             <View style={styles.dividerLine} />
           </View>
 
           <Button
             title="Continue with Google"
+            icon="logo-google"
+            variant="outline"
             onPress={() => handleQuickLogin('google')}
-            variant="outline"
+            loading={quickLoading === 'google'}
+            disabled={busy}
             fullWidth
-            loading={loading}
-            style={styles.socialButton}
           />
-
           <Button
-            title="Sign in with Email"
-            onPress={() => handleQuickLogin('email')}
+            title="Continue with Email"
+            icon="mail-outline"
             variant="outline"
+            onPress={() => handleQuickLogin('email')}
+            loading={quickLoading === 'email'}
+            disabled={busy}
             fullWidth
-            loading={loading}
+            style={styles.emailButton}
           />
+          <Text style={styles.caption}>Demo sign-in with a sample profile</Text>
 
-          <View style={styles.registerSection}>
-            <Text style={styles.registerText}>
-              New to BharatJobs?{' '}
-              <Text style={styles.registerLink}>Register here</Text>
+          <View style={styles.footer}>
+            <TouchableOpacity
+              style={styles.languageLink}
+              onPress={changeLanguage}
+              disabled={busy}
+              accessibilityRole="button"
+            >
+              <Icon name="language-outline" size={17} color={colors.primary} />
+              <Text style={styles.languageText}>Change language / भाषा बदलें</Text>
+            </TouchableOpacity>
+
+            <Text style={styles.terms}>
+              By continuing, you agree to our{' '}
+              <Text style={styles.link} onPress={() => appNavigation.navigate('TermsOfService')}>
+                Terms of Service
+              </Text>{' '}
+              and{' '}
+              <Text style={styles.link} onPress={() => appNavigation.navigate('PrivacyPolicy')}>
+                Privacy Policy
+              </Text>
+              .
             </Text>
           </View>
-
-          <TouchableOpacity style={styles.languageButton}>
-            <Text style={styles.languageIcon}>🌐</Text>
-            <Text style={styles.languageButtonText}>Change Language / भाषा बदलें</Text>
-          </TouchableOpacity>
-        </View>
-
-        <Text style={styles.footer}>
-          By continuing, you agree to our{' '}
-          <Text style={styles.link}>Terms of Service</Text> and{' '}
-          <Text style={styles.link}>Privacy Policy</Text>.{'\n'}Standard
-          messaging rates may apply for OTP.
-        </Text>
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 };
@@ -161,168 +236,191 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.white,
   },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
+  flex: {
+    flex: 1,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  scroll: {
+    flexGrow: 1,
+    paddingHorizontal: 24,
+    paddingTop: 20,
+    paddingBottom: 12,
+  },
+  hero: {
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 24,
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.dark,
-  },
-  notificationIcon: {
-    fontSize: 20,
-  },
-  content: {
-    alignItems: 'center',
-  },
-  logoCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: colors.dark,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  logoIcon: {
-    fontSize: 44,
-    color: colors.white,
-  },
-  mainTitle: {
+  headline: {
     fontSize: 24,
-    fontWeight: '700',
+    fontWeight: '800',
     color: colors.dark,
     textAlign: 'center',
-    marginBottom: 8,
+    marginTop: 18,
   },
   subtitle: {
     fontSize: 14,
     color: colors.gray,
     textAlign: 'center',
     lineHeight: 20,
-    marginBottom: 32,
-  },
-  formSection: {
-    width: '100%',
-    marginBottom: 24,
+    marginTop: 6,
+    maxWidth: 300,
   },
   label: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.gray,
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.darkSecondary,
     marginBottom: 8,
-    letterSpacing: 0.5,
   },
-  phoneInputContainer: {
+  phoneField: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
+    height: 56,
+    borderWidth: 1.5,
     borderColor: colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    marginBottom: 16,
+    borderRadius: radius.md,
+    paddingRight: 14,
+    backgroundColor: colors.white,
   },
-  countryCode: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.dark,
+  phoneFieldFocused: {
+    borderColor: colors.primary,
+  },
+  phoneFieldError: {
+    borderColor: colors.error,
+  },
+  prefix: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: '100%',
+    paddingHorizontal: 14,
+    borderRightWidth: 1,
+    borderRightColor: colors.border,
+    backgroundColor: colors.backgroundSecondary,
+    borderTopLeftRadius: radius.md,
+    borderBottomLeftRadius: radius.md,
+  },
+  flag: {
+    width: 20,
+    height: 14,
+    borderRadius: 2,
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
     marginRight: 8,
+  },
+  flagStripe: {
+    flex: 1,
+  },
+  flagSaffron: {
+    backgroundColor: '#FF9933',
+  },
+  flagWhite: {
+    backgroundColor: colors.white,
+  },
+  flagGreen: {
+    backgroundColor: '#138808',
+  },
+  prefixText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.dark,
   },
   phoneInput: {
     flex: 1,
-    paddingVertical: 12,
-    fontSize: 16,
+    height: '100%',
+    paddingHorizontal: 14,
+    fontSize: 18,
+    fontWeight: '600',
+    letterSpacing: 1,
     color: colors.dark,
+  },
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  errorText: {
+    marginLeft: 6,
+    fontSize: 13,
+    color: colors.error,
+    fontWeight: '500',
   },
   otpButton: {
-    marginBottom: 16,
+    marginTop: 16,
   },
-  privacyInfo: {
+  hintRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.primaryLight,
-    paddingVertical: 12,
+    justifyContent: 'center',
+    alignSelf: 'center',
+    marginTop: 12,
     paddingHorizontal: 12,
-    borderRadius: 8,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.accentLight,
   },
-  privacyIcon: {
-    fontSize: 16,
-    marginRight: 10,
-  },
-  privacyText: {
-    flex: 1,
+  hintText: {
+    marginLeft: 5,
     fontSize: 12,
-    color: colors.dark,
-    lineHeight: 18,
+    color: colors.darkSecondary,
+  },
+  hintStrong: {
+    fontWeight: '800',
+    color: colors.accent,
+  },
+  newHere: {
+    fontSize: 13,
+    color: colors.gray,
+    textAlign: 'center',
+    marginTop: 10,
   },
   divider: {
-    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: 24,
+    marginVertical: 18,
   },
   dividerLine: {
     flex: 1,
-    height: 1,
+    height: StyleSheet.hairlineWidth,
     backgroundColor: colors.border,
   },
   dividerText: {
     marginHorizontal: 12,
     fontSize: 12,
     fontWeight: '600',
-    color: colors.gray,
-    letterSpacing: 0.5,
+    color: colors.grayMedium,
+    letterSpacing: 1,
   },
-  socialButton: {
-    marginBottom: 12,
+  emailButton: {
+    marginTop: 12,
   },
-  registerSection: {
-    marginTop: 16,
-    marginBottom: 24,
-  },
-  registerText: {
+  caption: {
     fontSize: 12,
-    color: colors.gray,
+    color: colors.grayMedium,
     textAlign: 'center',
-  },
-  registerLink: {
-    color: colors.primary,
-    fontWeight: '600',
-  },
-  languageButton: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 8,
-  },
-  languageIcon: {
-    fontSize: 16,
-    marginRight: 8,
-  },
-  languageButtonText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.dark,
+    marginTop: 10,
   },
   footer: {
-    fontSize: 11,
+    marginTop: 'auto',
+    paddingTop: 18,
+    alignItems: 'center',
+  },
+  languageLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+  },
+  languageText: {
+    marginLeft: 6,
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.primary,
+  },
+  terms: {
+    fontSize: 12,
     color: colors.gray,
     textAlign: 'center',
-    marginTop: 24,
-    marginBottom: 32,
     lineHeight: 18,
+    marginTop: 10,
   },
   link: {
     color: colors.primary,

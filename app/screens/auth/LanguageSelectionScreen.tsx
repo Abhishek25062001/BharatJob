@@ -1,22 +1,23 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  SafeAreaView,
-} from 'react-native';
-import { colors } from '../../theme/colors';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+
+import { BrandLogo } from '../../components/BrandLogo';
 import { Button } from '../../components/Button';
+import { Icon } from '../../components/Icon';
+import { AppNavigation, AuthScreenProps } from '../../navigation/types';
+import { useAuthStore } from '../../store/authStore';
+import { colors, radius } from '../../theme/colors';
+import { LanguageCode } from '../../types';
 
 interface Language {
-  code: string;
+  code: LanguageCode;
   name: string;
   nativeName: string;
 }
 
-const LANGUAGES: Language[] = [
+export const LANGUAGES: Language[] = [
   { code: 'hi', name: 'Hindi', nativeName: 'हिंदी' },
   { code: 'en', name: 'English', nativeName: 'English' },
   { code: 'ta', name: 'Tamil', nativeName: 'தமிழ்' },
@@ -27,103 +28,93 @@ const LANGUAGES: Language[] = [
   { code: 'ml', name: 'Malayalam', nativeName: 'മലയാളം' },
 ];
 
-export const LanguageSelectionScreen = ({ navigation }: any) => {
-  const [selectedLanguage, setSelectedLanguage] = useState<string>('en');
+const LanguageSelectionScreen = ({ navigation }: AuthScreenProps<'LanguageSelection'>) => {
+  const appNavigation = useNavigation<AppNavigation>();
+  const storedLanguage = useAuthStore((s) => s.language);
+  const hasSeenOnboarding = useAuthStore((s) => s.hasSeenOnboarding);
+  const setLanguage = useAuthStore((s) => s.setLanguage);
+
+  const [selected, setSelected] = useState<LanguageCode>(storedLanguage ?? 'en');
 
   const handleContinue = () => {
-    navigation.navigate('Onboarding');
+    setLanguage(selected);
+    const target = hasSeenOnboarding ? 'SignIn' : 'Onboarding';
+    // Coming from "Change language" on Sign In: go back instead of stacking a copy.
+    const inStack = navigation.getState().routes.some((r) => r.name === target);
+    if (inStack) {
+      navigation.popTo(target);
+    } else {
+      navigation.navigate(target);
+    }
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Choose Language</Text>
-          <TouchableOpacity>
-            <Text style={styles.notificationIcon}>🔔</Text>
-          </TouchableOpacity>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <View style={styles.hero}>
+          <BrandLogo size={60} />
+          <Text style={styles.title}>Choose your language</Text>
+          <Text style={styles.titleHindi}>अपनी भाषा चुनें</Text>
+          <Text style={styles.description}>
+            Pick the language you are most comfortable with to get started on BharatJobs.
+          </Text>
         </View>
 
-        <View style={styles.content}>
-          <View style={styles.iconCircle}>
-            <Text style={styles.globeIcon}>🌍</Text>
-          </View>
-
-          <Text style={styles.mainTitle}>Welcome to BharatJobs</Text>
-          <Text style={styles.description}>
-            Pick a language to find the best jobs tailored{'\n'}for you in your
-            local region.
-          </Text>
-
-          <View style={styles.progressDots}>
-            <View style={[styles.dot, styles.activeDot]} />
-            <View style={styles.dot} />
-            <View style={styles.dot} />
-          </View>
-
-          <View style={styles.languagesGrid}>
-            {LANGUAGES.map((lang, index) => (
+        <View style={styles.grid}>
+          {LANGUAGES.map((lang) => {
+            const isSelected = lang.code === selected;
+            return (
               <TouchableOpacity
                 key={lang.code}
-                style={[
-                  styles.languageButton,
-                  selectedLanguage === lang.code && styles.selectedLanguage,
-                ]}
-                onPress={() => setSelectedLanguage(lang.code)}
+                style={[styles.card, isSelected && styles.cardSelected]}
+                onPress={() => setSelected(lang.code)}
+                activeOpacity={0.8}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: isSelected }}
+                accessibilityLabel={lang.name}
               >
-                <Text
-                  style={[
-                    styles.languageName,
-                    selectedLanguage === lang.code &&
-                      styles.selectedLanguageName,
-                  ]}
-                >
-                  {lang.nativeName}
-                </Text>
-                <Text
-                  style={[
-                    styles.languageEnglish,
-                    selectedLanguage === lang.code &&
-                      styles.selectedLanguageEnglish,
-                  ]}
-                >
+                <View style={styles.cardTop}>
+                  <Text
+                    style={[styles.nativeName, isSelected && styles.nativeNameSelected]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {lang.nativeName}
+                  </Text>
+                  <Icon
+                    name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
+                    size={22}
+                    color={isSelected ? colors.primary : colors.border}
+                  />
+                </View>
+                <Text style={[styles.englishName, isSelected && styles.englishNameSelected]}>
                   {lang.name}
                 </Text>
-                {selectedLanguage === lang.code && (
-                  <Text style={styles.checkmark}>✓</Text>
-                )}
               </TouchableOpacity>
-            ))}
-          </View>
-
-          <View style={styles.verifiedInfo}>
-            <Text style={styles.verifiedIcon}>✓</Text>
-            <View style={styles.verifiedText}>
-              <Text style={styles.verifiedTitle}>Verified Content</Text>
-              <Text style={styles.verifiedDescription}>
-                Jobs are verified manually for your safety.
-              </Text>
-            </View>
-          </View>
+            );
+          })}
         </View>
 
-        <View style={styles.footer}>
-          <Button
-            title="Continue"
-            onPress={handleContinue}
-            variant="primary"
-            fullWidth
-          />
-          <Text style={styles.termsText}>
-            By continuing, you agree to our{' '}
-            <Text style={styles.link}>Terms of Service</Text> and{' '}
-            <Text style={styles.link}>Privacy Policy</Text>.
-          </Text>
+        <View style={styles.note}>
+          <Icon name="information-circle-outline" size={16} color={colors.gray} />
+          <Text style={styles.noteText}>You can change this later in Settings</Text>
         </View>
       </ScrollView>
+
+      <View style={styles.footer}>
+        <Button title="Continue" onPress={handleContinue} fullWidth />
+        <Text style={styles.terms}>
+          By continuing, you agree to our{' '}
+          <Text style={styles.link} onPress={() => appNavigation.navigate('TermsOfService')}>
+            Terms of Service
+          </Text>{' '}
+          and{' '}
+          <Text style={styles.link} onPress={() => appNavigation.navigate('PrivacyPolicy')}>
+            Privacy Policy
+          </Text>
+          .
+        </Text>
+      </View>
     </SafeAreaView>
   );
 };
@@ -133,152 +124,103 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.white,
   },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 24,
+  scroll: {
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 16,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  hero: {
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 24,
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+  title: {
+    fontSize: 26,
+    fontWeight: '800',
     color: colors.dark,
-  },
-  notificationIcon: {
-    fontSize: 20,
-  },
-  content: {
-    alignItems: 'center',
-    marginBottom: 40,
-  },
-  iconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: colors.primaryLight,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  globeIcon: {
-    fontSize: 44,
-  },
-  mainTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: colors.dark,
-    marginBottom: 8,
+    marginTop: 22,
     textAlign: 'center',
+  },
+  titleHindi: {
+    fontSize: 17,
+    fontWeight: '600',
+    color: colors.primary,
+    marginTop: 4,
   },
   description: {
     fontSize: 14,
     color: colors.gray,
     textAlign: 'center',
     lineHeight: 20,
-    marginBottom: 20,
+    marginTop: 10,
+    maxWidth: 300,
   },
-  progressDots: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 20,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.border,
-  },
-  activeDot: {
-    backgroundColor: colors.primary,
-    width: 20,
-  },
-  languagesGrid: {
-    width: '100%',
+  grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    marginBottom: 20,
-    gap: 12,
+    rowGap: 12,
   },
-  languageButton: {
-    width: '48%',
-    paddingVertical: 16,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    borderWidth: 1,
+  card: {
+    width: '48.2%',
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
     borderColor: colors.border,
     backgroundColor: colors.white,
-    alignItems: 'center',
-    position: 'relative',
   },
-  selectedLanguage: {
+  cardSelected: {
     borderColor: colors.primary,
     backgroundColor: colors.primaryLight,
   },
-  languageName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.dark,
-    marginBottom: 4,
-  },
-  selectedLanguageName: {
-    color: colors.primary,
-  },
-  languageEnglish: {
-    fontSize: 12,
-    color: colors.gray,
-  },
-  selectedLanguageEnglish: {
-    color: colors.primary,
-  },
-  checkmark: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    fontSize: 20,
-    color: colors.primary,
-  },
-  verifiedInfo: {
-    width: '100%',
+  cardTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    backgroundColor: colors.backgroundSecondary,
-    borderRadius: 8,
+    justifyContent: 'space-between',
   },
-  verifiedIcon: {
-    fontSize: 16,
-    color: colors.success,
-    marginRight: 12,
-  },
-  verifiedText: {
+  nativeName: {
     flex: 1,
-  },
-  verifiedTitle: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 20,
+    fontWeight: '700',
     color: colors.dark,
-    marginBottom: 2,
+    marginRight: 6,
   },
-  verifiedDescription: {
-    fontSize: 12,
+  nativeNameSelected: {
+    color: colors.primary,
+  },
+  englishName: {
+    fontSize: 13,
+    color: colors.gray,
+    marginTop: 4,
+  },
+  englishNameSelected: {
+    color: colors.primaryDark,
+  },
+  note: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 20,
+  },
+  noteText: {
+    marginLeft: 6,
+    fontSize: 13,
     color: colors.gray,
   },
   footer: {
-    marginTop: 'auto',
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+    backgroundColor: colors.white,
   },
-  termsText: {
+  terms: {
     fontSize: 12,
     color: colors.gray,
     textAlign: 'center',
-    marginTop: 12,
     lineHeight: 18,
+    marginTop: 12,
   },
   link: {
     color: colors.primary,
